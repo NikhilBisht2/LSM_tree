@@ -45,3 +45,17 @@ jobs:
         run: g++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -o lsm_test_san test.cpp
       - name: Run
         run: ./lsm_test_san
+
+  bench:
+    name: Benchmark (smoke run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: g++ -std=c++17 -O2 -o lsm_bench bench.cpp
+      - name: Run
+        run: ./lsm_bench --num=100000 | tee bench.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: bench.txt

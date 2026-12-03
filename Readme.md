@@ -23,3 +23,21 @@ Single global mutex, synchronous flush/compaction, no block cache or compression
 
 ## CI
 `.github/workflows/ci.yml` builds and runs the tests with CMake/CTest on Linux (g++, clang++), macOS and Windows (best-effort), plus a separate job running the suite under AddressSanitizer + UBSan.
+
+## Benchmarks
+    g++ -std=c++17 -O2 -o lsm_bench bench.cpp && ./lsm_bench --num=200000 --value_size=100
+
+Flags: `--num`, `--value_size`, `--sync_num` (ops for the fsync-per-write test), `--dir`. Workloads: `fillseq`, `fillrandom`, `overwrite`, `readrandom` (with p50/p99/max latency), `readmissing` (bloom-filter path), `scan(all)`, `deleterandom`, `compact_all`, `reopen`, `fillsync`.
+
+Sample run (200k x 100 B values, shared cloud sandbox, page-cache warm; treat as relative, not absolute):
+
+| workload | ops/s |
+|---|---|
+| fillseq | ~565k |
+| fillrandom | ~498k |
+| overwrite | ~290k |
+| readrandom | ~564k (p50 1.8 us, p99 3.1 us) |
+| readmissing | ~5.6M (bloom filters skip disk reads) |
+| fillsync (fsync/write) | ~11.7k |
+
+CI runs a smaller smoke benchmark and uploads the output as an artifact.
