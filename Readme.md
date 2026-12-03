@@ -1,7 +1,5 @@
 # LSM-Tree Storage Engine (C++17)
 
-[![Tests](https://github.com/NikhilBisht2/LSM_tree/actions/workflows/test.yml/badge.svg)](https://github.com/NikhilBisht2/LSM_tree/actions/workflows/test.yml)
-
 Header-only engine (`lsm.hpp`), a REPL (`main.cpp`) and tests (`test.cpp`).
 
     g++ -std=c++17 -O2 -o lsm_test test.cpp && ./lsm_test
