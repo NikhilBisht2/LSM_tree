@@ -9,11 +9,10 @@ static std::string tmpdir(const char* n) {
   fs::remove_all(p);
   return p.string();
 }
-// "Crash": abandon a DB without flushing. Kept reachable so LeakSanitizer stays quiet.
-static void crash(std::unique_ptr<DB>& db) {
-  static std::vector<std::unique_ptr<DB>> graveyard;
-  graveyard.push_back(std::move(db));
-}
+// "Crash": drop the DB without any shutdown work. ~DB never flushes the memtable, so the
+// WAL on disk is exactly what a killed process would leave behind. File handles are
+// released, which also keeps Windows happy (it can't truncate/delete files still open).
+static void crash(std::unique_ptr<DB>& db) { db.reset(); }
 #define CHECK(c) do { if (!(c)) { std::cerr << "FAIL line " << __LINE__ << ": " #c "\n"; std::exit(1);} } while (0)
 
 static Options small() {

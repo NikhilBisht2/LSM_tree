@@ -72,6 +72,14 @@ inline void sync_file(FILE* f) {
 #endif
 }
 
+// Best-effort delete of an obsolete file. Never throws: on Windows a file still held open
+// (e.g. by another handle) can't be deleted, and an obsolete file is harmless - recovery
+// discards orphan SSTables and WALs older than the manifest's log number on the next open.
+inline void remove_quiet(const fs::path& p) {
+  std::error_code ec;
+  fs::remove(p, ec);
+}
+
 struct Entry {
   std::string key, value;
   bool deleted = false;
@@ -476,13 +484,13 @@ class DB {
     for (auto& de : fs::directory_iterator(dir_)) {
       std::string name = de.path().filename().string();
       std::string ext = de.path().extension().string();
-      if (name == "MANIFEST.tmp") { fs::remove(de.path()); continue; }
+      if (name == "MANIFEST.tmp") { detail::remove_quiet(de.path()); continue; }
       if (ext != ".sst" && ext != ".wal") continue;
       uint64_t num = std::stoull(name.substr(0, name.find('.')));
       next_file_ = std::max(next_file_, num + 1);
-      if (ext == ".sst" && !live.count(num)) fs::remove(de.path());           // orphan from crashed flush/compaction
+      if (ext == ".sst" && !live.count(num)) detail::remove_quiet(de.path());           // orphan from crashed flush/compaction
       else if (ext == ".wal") {
-        if (num < log_number_) fs::remove(de.path());                         // already persisted in SSTables
+        if (num < log_number_) detail::remove_quiet(de.path());                         // already persisted in SSTables
         else wals.push_back(num);
       }
     }
@@ -509,8 +517,8 @@ class DB {
     wal_ = std::make_unique<detail::WalWriter>(path_of(new_wal, "wal"), o_.sync_wal);
     wal_number_ = log_number_ = new_wal;
     write_manifest();                       // commit point
-    if (old_wal) fs::remove(path_of(old_wal, "wal"));
-    for (uint64_t n : stale_wals_) fs::remove(path_of(n, "wal"));
+    if (old_wal) detail::remove_quiet(path_of(old_wal, "wal"));
+    for (uint64_t n : stale_wals_) detail::remove_quiet(path_of(n, "wal"));
     stale_wals_.clear();
     mem_.clear();
     maybe_compact();
@@ -612,7 +620,7 @@ class DB {
     std::vector<std::string> dead;
     for (auto& f : ordered) dead.push_back(f->path);
     its.clear(); ordered.clear(); inputs.clear(); lower.clear();
-    for (auto& p : dead) fs::remove(p);
+    for (auto& p : dead) detail::remove_quiet(p);
   }
 
   std::string dir_;
