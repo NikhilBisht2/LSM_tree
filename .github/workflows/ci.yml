@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / ${{ matrix.compiler }}
+    runs-on: ${{ matrix.os }}
+    # Windows is best-effort: the crash tests abandon open file handles, which Windows may refuse to truncate/delete.
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  compiler: g++ }
+          - { os: ubuntu-latest,  compiler: clang++ }
+          - { os: macos-latest,   compiler: clang++ }
+          - { os: windows-latest, compiler: msvc }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        if: matrix.compiler != 'msvc'
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+
+      - name: Configure (MSVC)
+        if: matrix.compiler == 'msvc'
+        run: cmake -B build
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  sanitizers:
+    name: ASan + UBSan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with sanitizers
+        run: g++ -std=c++17 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -o lsm_test_san test.cpp
+      - name: Run
+        run: ./lsm_test_san
